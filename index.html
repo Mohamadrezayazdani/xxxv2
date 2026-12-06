@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1a20">
+<title>دریافت کانفیگ</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#eef2f1;--ink:#10212b;--muted:#56696f;--line:#c9d5d3;--signal:#0e7c86;--signal-ink:#fff;--card:#fff;--warn:#a85d00}
+@media(prefers-color-scheme:dark){:root{--paper:#0d1a20;--ink:#e8f0ef;--muted:#93a9ad;--line:#223940;--signal:#2bb3be;--signal-ink:#06161a;--card:#13262d;--warn:#f0b35a}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:"Vazirmatn",Tahoma,sans-serif;line-height:1.9;min-height:100vh;display:flex;justify-content:center;padding:max(24px,env(safe-area-inset-top)) 18px max(32px,env(safe-area-inset-bottom))}
+main{width:100%;max-width:480px}h1{font-size:1.9rem;font-weight:800;margin:8px 0 4px}.sub{color:var(--muted);margin:0 0 24px;font-size:.98rem}h2{font-size:1rem;font-weight:600;margin:0 0 10px}
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px}.ops input{position:absolute;opacity:0;pointer-events:none}
+.ops label{border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:12px 8px;text-align:center;font-weight:600;cursor:pointer}
+.ops input:checked+label{border-color:var(--signal);background:color-mix(in srgb,var(--signal) 12%,var(--card))}
+.get{width:100%;border:0;border-radius:18px;padding:18px;background:var(--signal);color:var(--signal-ink);font:inherit;font-size:1.2rem;font-weight:800;cursor:pointer}.get:active{transform:scale(.98)}
+.result{margin-top:22px;display:none}.result.show{display:block}.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;direction:ltr;text-align:left;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace;font-size:.78rem;line-height:1.6;max-height:180px;overflow:auto}
+.row{display:flex;gap:10px;margin-top:10px}.row button{flex:1;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:11px;font:inherit;font-weight:600;cursor:pointer}
+#qr{display:flex;justify-content:center;margin-top:16px}#qr img,#qr canvas{background:#fff;padding:10px;border-radius:12px}
+.msg{margin-top:16px;color:var(--warn);font-size:.92rem;display:none}.msg.show{display:block}
+.help{margin-top:28px;color:var(--muted);font-size:.88rem;border-top:1px solid var(--line);padding-top:14px}
+.note{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:.84rem}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>دریافت کانفیگ</h1>
+  <p class="sub">دریافت کانفیگ از مسیر Cloudflare Worker.</p>
+
+  <h2>اپراتور</h2>
+  <div class="ops" role="radiogroup" aria-label="اپراتور">
+    <input type="radio" name="op" id="op-all" value="all" checked><label for="op-all">همه</label>
+    <input type="radio" name="op" id="op-mci" value="mci"><label for="op-mci">همراه اول</label>
+    <input type="radio" name="op" id="op-irancell" value="irancell"><label for="op-irancell">ایرانسل</label>
+    <input type="radio" name="op" id="op-rightel" value="rightel"><label for="op-rightel">رایتل</label>
+    <input type="radio" name="op" id="op-tci" value="tci"><label for="op-tci">مخابرات</label>
+  </div>
+
+  <button class="get" id="getBtn">نمایش کانفیگ فعال</button>
+  <p class="msg" id="msg" role="status"></p>
+
+  <section class="result" id="result" aria-live="polite">
+    <h2 id="cfgName">کانفیگ Reality</h2>
+    <div class="box" id="cfgText" dir="ltr"></div>
+    <div class="row">
+      <button id="copyBtn">کپی کانفیگ</button>
+      <button id="nextBtn">دریافت دوباره</button>
+    </div>
+    <div id="qr"></div>
+  </section>
+
+  <p class="note">این کانفیگ از مسیر Cloudflare Worker و با TLS + WebSocket ساخته می‌شود. انتخاب اپراتور در این نسخه فقط برچسب نمایشی است و به‌تنهایی سازگاری اختصاصی با شبکه هر اپراتور را تضمین نمی‌کند.</p>
+  <p class="help">لینک را کپی کن و در v2rayNG، Hiddify، Streisand یا برنامه مشابه از بخش افزودن از کلیپ‌بورد وارد کن، یا QR را اسکن کن.</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+"use strict";
+
+/*
+ * اتصال VLESS از مسیر Cloudflare Worker با TLS و WebSocket.
+ */
+const WORKER_HOST = "cfg-proxy.menu-g3uzoq.workers.dev";
+const UUID = "2e4883bd-2e3c-498b-bd0c-b95db1626823";
+const WS_PATH = "/";
+
+const CONFIGS = [
+  {
+    name: "☁️ Cloudflare Worker ▸ TLS + WS",
+    link: `vless://${UUID}@${WORKER_HOST}:443?encryption=none&security=tls&sni=${WORKER_HOST}&type=ws&host=${WORKER_HOST}&path=%2F#Cloudflare-Worker`
+  }
+];
+
+const $ = id => document.getElementById(id);
+let currentConfig = null;
+
+function showMsg(message){
+  $("msg").textContent = message;
+  $("msg").classList.add("show");
+}
+function hideMsg(){
+  $("msg").textContent = "";
+  $("msg").classList.remove("show");
+}
+
+function renderConfig(){
+  hideMsg();
+  if (!CONFIGS.length){
+    $("result").classList.remove("show");
+    showMsg("فعلاً کانفیگی در فهرست وجود ندارد.");
+    return;
+  }
+
+  // انتخاب تصادفی فقط از بین لینک‌های واقعیِ واردشده؛ هیچ IP ساختگی ساخته نمی‌شود.
+  const config = CONFIGS[Math.floor(Math.random() * CONFIGS.length)];
+  currentConfig = config;
+
+  $("cfgName").textContent = config.name;
+  $("cfgText").textContent = config.link;
+  $("qr").replaceChildren();
+
+  if (typeof QRCode !== "undefined"){
+    try{
+      new QRCode($("qr"), {
+        text: config.link,
+        width: 200,
+        height: 200,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }catch(error){
+      showMsg("ساخت QR انجام نشد؛ لینک را می‌توانی مستقیم کپی کنی.");
+    }
+  } else {
+    showMsg("کتابخانه QR بارگذاری نشد؛ لینک را می‌توانی مستقیم کپی کنی.");
+  }
+
+  $("result").classList.add("show");
+  $("copyBtn").textContent = "کپی کانفیگ";
+}
+
+async function copyConfig(){
+  if (!currentConfig) return;
+  try{
+    if (navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(currentConfig.link);
+    } else {
+      const area = document.createElement("textarea");
+      area.value = currentConfig.link;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const copied = document.execCommand("copy");
+      area.remove();
+      if (!copied) throw new Error("copy failed");
+    }
+    $("copyBtn").textContent = "کپی شد ✓";
+  }catch(error){
+    showMsg("کپی خودکار ممکن نشد؛ روی لینک نگه‌دار و آن را دستی کپی کن.");
+  }
+  window.setTimeout(() => $("copyBtn").textContent = "کپی کانفیگ", 1800);
+}
+
+$("getBtn").addEventListener("click", renderConfig);
+$("nextBtn").addEventListener("click", renderConfig);
+$("copyBtn").addEventListener("click", copyConfig);
+</script>
+</body>
+</html>
