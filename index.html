@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>پنل</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#eef2f1;--ink:#10212b;--muted:#56696f;--line:#c9d5d3;--signal:#0e7c86;--on:#fff;--card:#fff;--bad:#b3261e;--ok:#1b7a3d}
+@media (prefers-color-scheme:dark){:root{--paper:#0d1a20;--ink:#e8f0ef;--muted:#93a9ad;--line:#223940;--signal:#2bb3be;--on:#06161a;--card:#13262d;--bad:#ff8a80;--ok:#6fdc8c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Vazirmatn",Tahoma,sans-serif;line-height:1.8;padding:max(20px,env(safe-area-inset-top)) 16px 40px}
+main{max-width:560px;margin:0 auto}
+h1{font-size:1.6rem;margin:6px 0 16px}
+h2{font-size:1.05rem;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:.88rem;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;padding:10px;font:inherit}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;border-radius:12px;padding:11px 14px;font:inherit;font-weight:600;cursor:pointer;background:var(--signal);color:var(--on)}
+button.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.bad{background:transparent;color:var(--bad);border:1.5px solid var(--bad)}
+button.full{width:100%;margin-top:14px;font-size:1.05rem;padding:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row button{flex:1;padding:9px 6px;font-size:.88rem}
+.muted{color:var(--muted);font-size:.85rem}
+.bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.bar>i{display:block;height:100%;background:var(--signal)}
+.tag{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:20px;border:1px solid var(--line);margin-inline-start:6px}
+.ok{color:var(--ok)}.no{color:var(--bad)}
+.ltr{direction:ltr;text-align:left;font-family:ui-monospace,Menlo,monospace;font-size:.8rem;word-break:break-all}
+.note{color:var(--muted);font-size:.82rem;margin-top:8px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);width:min(92vw,520px);padding:16px}dialog::backdrop{background:rgba(0,0,0,.5)}.cnt{display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;margin-top:6px}#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:12px;display:none;max-width:90%}
+</style>
+</head>
+<body>
+<main>
+<h1>پنل مدیریت کانفیگ</h1>
+
+<div class="card" id="login">
+  <h2>ورود</h2>
+  <label>ورود آزمایشی (هر عبارت دلخواه)</label>
+  <input id="pass" type="text" autocomplete="off" placeholder="مثلاً test">
+  <button class="full" id="loginBtn">ورود</button>
+  <p class="note" id="loginErr"></p>
+</div>
+
+<div id="app" style="display:none">
+  <div class="card">
+    <h2>ساخت کانفیگ جدید</h2>
+    <label>نام کانفیگ</label>
+    <input id="name" placeholder="مثلاً علی، یا خالی بگذار">
+    <div class="two">
+      <div><label>حجم</label><input id="quotaN" type="number" min="0" value="1" inputmode="decimal"></div>
+      <div><label>واحد</label><select id="quotaU"><option value="MB">مگابایت</option><option value="GB" selected>گیگابایت</option><option value="0">نامحدود</option></select></div>
+    </div>
+    <div class="two">
+      <div><label>مدت</label><input id="timeN" type="number" min="0" value="1" inputmode="decimal"></div>
+      <div><label>واحد</label><select id="timeU"><option value="1">ساعت</option><option value="24" selected>روز</option><option value="0">بدون انقضا</option></select></div>
+    </div>
+    <label>چند کانفیگ می‌خواهی؟ برای هر خط تعداد را بنویس (۰ = نمی‌خواهم)</label>
+    <div id="counts"></div>
+    <button class="full" id="createBtn">ساخت کانفیگ</button>
+    <p class="note">موقعیت از روی ثبت آی‌پی نوشته می‌شود. آی‌پی‌های Cloudflare معمولاً آمریکا نشان می‌دهند، چون شبکه‌ی anycast است و جای واقعی سرور را نشان نمی‌دهد.</p>
+  </div>
+
+  <div class="row" style="margin:0 0 10px"><button class="alt" id="refresh">تازه‌سازی</button><button class="alt" id="logout">خروج</button></div>
+  <div id="list"></div>
+</div>
+</main>
+<dialog id="dlg">
+  <h2>ویرایش مشتری</h2>
+  <label>نام</label><input id="e-name">
+  <div class="two">
+    <div><label>حجم کل</label><input id="e-quotaN" type="number" min="0" inputmode="decimal"></div>
+    <div><label>واحد</label><select id="e-quotaU"><option value="MB">مگابایت</option><option value="GB">گیگابایت</option><option value="0">نامحدود</option></select></div>
+  </div>
+  <p class="note" id="e-info"></p>
+  <div class="two">
+    <div><label>تمدید زمان</label><input id="e-addN" type="number" min="0" value="0" inputmode="decimal"></div>
+    <div><label>واحد</label><select id="e-addU"><option value="1">ساعت</option><option value="24" selected>روز</option></select></div>
+  </div>
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="e-noexp" style="width:auto"> بدون انقضا</label>
+  <label>تعداد کانفیگ هر خط</label>
+  <div id="e-counts"></div>
+  <div class="row"><button id="e-save">ذخیره</button><button class="alt" id="e-cancel">انصراف</button></div>
+</dialog>
+<div id="toast"></div>
+
+<script>
+const HOST = "cfg-proxy-new.menu-g3uzoq.workers.dev";
+const API = "https://" + HOST;
+// حالت آزمایشی: API فعلاً بدون احراز هویت فعال است؛ این فایل را فقط تا پایان تست استفاده کن.
+const PORTS = { mci: [443, 2053, 2083, 8443], default: [443, 8443, 2053, 2083, 2087, 2096] };
+const IRCF = { mci:["mci.ircf.space","mcix.ircf.space"], irancell:["mtn.ircf.space","mtnx.ircf.space"], rightel:["rtl.ircf.space"], tci:["mkh.ircf.space"] };
+const CF = [["104.16.0.0",13],["172.64.0.0",13],["162.159.0.0",16],["188.114.96.0",20]];
+const $ = id => document.getElementById(id);
+let PASS = sessionStorage.getItem("p") || "";
+
+function toast(t){ const e=$("toast"); e.textContent=t; e.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>e.style.display="none",2600); }
+
+async function call(path, body){
+  const headers = { "accept": "application/json" };
+  if(body) headers["content-type"] = "application/json";
+  let r;
+  try {
+    r = await fetch(API + path, {
+      method: body ? "POST" : "GET",
+      mode: "cors",
+      cache: "no-store",
+      headers,
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch (e) {
+    throw new Error("ارتباط با Worker برقرار نشد؛ CORS و پاسخ OPTIONS را بررسی کن.");
+  }
+  if(r.status === 401){ logout(); throw new Error("دسترسی رد شد."); }
+  const raw = await r.text();
+  let d;
+  try { d = raw ? JSON.parse(raw) : {}; }
+  catch(e) { throw new Error("پاسخ Worker معتبر نیست (HTTP " + r.status + ")."); }
+  if(!r.ok) throw new Error(d.error || ("خطای سرور: HTTP " + r.status));
+  if(d.error) throw new Error(d.error);
+  return d;
+}
+
+async function doh(name){
+  for(const u of ["https://cloudflare-dns.com/dns-query?name="+name+"&type=A","https://dns.google/resolve?name="+name+"&type=A"]){
+    try{
+      const r = await fetch(u,{headers:{accept:"application/dns-json"},signal:AbortSignal.timeout(4000)});
+      const d = await r.json();
+      const a = (d.Answer||[]).filter(x=>x.type===1).map(x=>x.data);
+      if(a.length) return a;
+    }catch(e){}
+  }
+  return [];
+}
+function randomCf(){
+  const [b,bits]=CF[Math.floor(Math.random()*CF.length)];
+  const p=b.split(".").map(Number);
+  const s=((p[0]<<24)>>>0)+(p[1]<<16)+(p[2]<<8)+p[3];
+  const v=s+2+Math.floor(Math.random()*(Math.pow(2,32-bits)-4));
+  return [(v>>>24)&255,(v>>>16)&255,(v>>>8)&255,v&255].join(".");
+}
+async function pickIp(op){
+  if(IRCF[op]){
+    let all=[]; for(const d of IRCF[op]) all=all.concat(await doh(d));
+    if(all.length) return all[Math.floor(Math.random()*all.length)];
+  }
+  return randomCf();
+}
+async function locate(ip){
+  try{
+    const r = await fetch("https://ipwho.is/"+ip,{signal:AbortSignal.timeout(4000)});
+    const d = await r.json();
+    if(d.success) return (d.country||"") + (d.city ? " - " + d.city : "");
+  }catch(e){}
+  return "";
+}
+
+function link(c){
+  const nm = c.name || c.loc || c.ip;
+  return "vless://"+c.id+"@"+c.ip+":"+c.port+"?encryption=none&security=tls&fp=chrome&type=ws&sni="+HOST+"&host="+HOST+"&path=%2F#"+encodeURIComponent(nm);
+}
+function subLink(c){ return "https://"+HOST+"/sub/"+c.id; }
+function fmt(b){ if(b>=1073741824) return (b/1073741824).toFixed(2)+" گیگ"; return (b/1048576).toFixed(1)+" مگ"; }
+function left(ms){ const h=Math.floor(ms/3600000); return h>=48 ? Math.floor(h/24)+" روز" : h>0 ? h+" ساعت" : Math.max(0,Math.floor(ms/60000))+" دقیقه"; }
+
+function render(items){
+  const box=$("list"); box.innerHTML="";
+  if(!items.length){ box.innerHTML='<p class="muted">هنوز کانفیگی نساخته‌ای.</p>'; return; }
+  for(const c of items){
+    const now=Date.now();
+    const expired=c.expires && now>c.expires;
+    const full=c.quota && c.used>=c.quota;
+    const pct=c.quota?Math.min(100,c.used/c.quota*100):0;
+    const el=document.createElement("div"); el.className="card";
+    const st = expired ? '<span class="no">منقضی</span>' : full ? '<span class="no">حجم تمام شده</span>' : '<span class="ok">فعال</span>';
+    el.innerHTML =
+      '<strong></strong> '+st+'<span class="tag"></span>'+
+      '<div class="muted loc"></div>'+
+      '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="muted">مصرف: '+fmt(c.used)+' از '+(c.quota?fmt(c.quota):"نامحدود")+' | '+(c.expires?(expired?"منقضی شده":"باقی‌مانده: "+left(c.expires-now)):"بدون انقضا")+'</div>'+
+      '<div class="row"><button data-a="sub">کپی لینک ساب</button><button class="alt" data-a="copy">کپی کانفیگ</button><button class="alt" data-a="edit">ویرایش</button><button class="alt" data-a="reset">صفر کردن مصرف</button><button class="bad" data-a="del">حذف</button></div>';
+    el.querySelector("strong").textContent = c.name || "(بدون نام)";
+    el.querySelector(".tag").textContent = groupText(c) || c.op || "";
+    el.querySelector(".loc").textContent = (c.loc ? c.loc+" · " : "") + c.ip + ":" + c.port;
+    el.querySelector('[data-a="copy"]').onclick = async()=>{ try{ await navigator.clipboard.writeText(link(c)); toast("لینک کپی شد"); }catch(e){ prompt("کپی کن:", link(c)); } };
+    el.querySelector('[data-a="sub"]').onclick = async()=>{ try{ await navigator.clipboard.writeText(subLink(c)); toast("لینک ساب کپی شد"); }catch(e){ prompt("کپی کن:", subLink(c)); } };
+    el.querySelector('[data-a="reset"]').onclick = async()=>{
+      try{ await call("/api/reset",{id:c.id}); toast("مصرف صفر شد"); await load(); }
+      catch(e){ toast(e.message || "صفر کردن مصرف ناموفق بود."); }
+    };
+    el.querySelector('[data-a="del"]').onclick = async()=>{
+      if(!confirm("این مشتری و کانفیگ‌های وابسته به آن حذف شود؟")) return;
+      try{ await call("/api/delete",{id:c.id}); toast("حذف شد"); await load(); }
+      catch(e){ toast(e.message || "حذف ناموفق بود."); }
+    };
+    el.querySelector('[data-a="edit"]').onclick = ()=>openEdit(c);
+    box.appendChild(el);
+  }
+}
+
+async function load(){
+  try{ const d=await call("/api/list"); render(d.items); }catch(e){ toast(e.message); }
+}
+
+const OPS=[["all","عمومی"],["mci","همراه اول"],["irancell","ایرانسل"],["rightel","رایتل"],["tci","مخابرات"]];
+const OPN={};OPS.forEach(x=>OPN[x[0]]=x[1]);
+function buildCounts(el,prefix,init){
+  el.innerHTML="";
+  OPS.forEach(([k,n])=>{
+    const row=document.createElement("div"); row.className="cnt";
+    row.innerHTML='<span></span><input type="number" min="0" max="20" inputmode="numeric">';
+    row.firstChild.textContent=n;
+    const inp=row.lastChild; inp.id=prefix+k; inp.value=(init&&init[k])||0;
+    el.appendChild(row);
+  });
+}
+function readCounts(prefix){
+  const g=[];
+  let total=0;
+  OPS.forEach(([k])=>{
+    const raw=Math.floor(Number($(prefix+k).value||0));
+    if(!Number.isFinite(raw) || raw<0) throw new Error("تعداد کانفیگ باید عددی و نامنفی باشد.");
+    const n=Math.min(20,raw);
+    if(n>0){ g.push({op:k,n}); total+=n; }
+  });
+  if(total>30) throw new Error("حداکثر مجموع کانفیگ‌های هر مشتری ۳۰ عدد است.");
+  return g;
+}
+function groupText(c){
+  try{ return JSON.parse(c.groups||"[]").map(x=>(OPN[x.op]||x.op)+"×"+x.n).join(" · "); }catch(e){ return ""; }
+}
+
+let editing=null;
+function openEdit(c){
+  editing=c;
+  $("e-name").value=c.name||"";
+  if(!c.quota){ $("e-quotaU").value="0"; $("e-quotaN").value=0; }
+  else if(c.quota>=1073741824){ $("e-quotaU").value="GB"; $("e-quotaN").value=+(c.quota/1073741824).toFixed(2); }
+  else { $("e-quotaU").value="MB"; $("e-quotaN").value=Math.round(c.quota/1048576); }
+  $("e-info").textContent="مصرف فعلی: "+fmt(c.used)+" | "+(c.expires?(Date.now()>c.expires?"منقضی شده":"باقی‌مانده: "+left(c.expires-Date.now())):"بدون انقضا")+" | مقدار تمدید به زمان فعلی اضافه می‌شود.";
+  $("e-addN").value=0; $("e-noexp").checked=false;
+  let init={}; try{ JSON.parse(c.groups||"[]").forEach(x=>init[x.op]=x.n); }catch(e){}
+  buildCounts($("e-counts"),"ecnt-",init);
+  $("dlg").showModal();
+}
+async function saveEdit(){
+  const qu=$("e-quotaU").value;
+  const quota = qu==="0" ? 0 : Number($("e-quotaN").value||0)*(qu==="GB"?1073741824:1048576);
+  const add=Number($("e-addN").value||0)*Number($("e-addU").value);
+  const groups=readCounts("ecnt-");
+  if(!groups.length){ toast("حداقل یک کانفیگ لازم است"); return; }
+  try{
+    await call("/api/update",{id:editing.id,name:$("e-name").value.trim(),quota:quota,addHours:add||0,noExpiry:$("e-noexp").checked,groups:groups});
+    $("dlg").close(); toast("ذخیره شد"); load();
+  }catch(e){ toast(e.message); }
+}
+
+async function create(){
+  const btn=$("createBtn"); btn.disabled=true; btn.textContent="در حال ساخت...";
+  try{
+    const groups=readCounts("cnt-");
+    if(!groups.length){ toast("حداقل یک کانفیگ انتخاب کن"); btn.disabled=false; btn.textContent="ساخت کانفیگ"; return; }
+    const op=groups[0].op;
+    const ip=await pickIp(op);
+    const l=PORTS[op]||PORTS.default; const port=l[0];
+    const loc=await locate(ip);
+    const qu=$("quotaU").value;
+    const quota = qu==="0" ? 0 : Number($("quotaN").value||0)*(qu==="GB"?1073741824:1048576);
+    const tu=$("timeU").value;
+    const hours = tu==="0" ? 0 : Number($("timeN").value||0)*Number(tu);
+    const name=$("name").value.trim() || loc || ip;
+    const r=await call("/api/create",{name,quota,hours,op,ip,port,loc,groups});
+    const c={id:r.id};
+    try{ await navigator.clipboard.writeText(subLink(c)); toast("ساخته شد و لینک ساب کپی شد"); }catch(e){ toast("ساخته شد"); }
+    $("name").value="";
+    load();
+  }catch(e){ toast(e.message); }
+  btn.disabled=false; btn.textContent="ساخت کانفیگ";
+}
+
+function logout(){ sessionStorage.removeItem("p"); PASS=""; $("app").style.display="none"; $("login").style.display="block"; }
+async function login(){
+  const entered = $("pass").value;
+  PASS = entered.trim();
+  $("loginErr").textContent="";
+  if(!PASS) PASS = "test";
+  $("loginBtn").disabled = true;
+  try{
+    const d = await call("/api/list");
+    if(!Array.isArray(d.items)) throw new Error("پاسخ API با ساختار مورد انتظار پنل مطابقت ندارد.");
+    sessionStorage.setItem("p",PASS);
+    $("login").style.display="none"; $("app").style.display="block";
+    render(d.items);
+  }catch(e){
+    PASS = "";
+    sessionStorage.removeItem("p");
+    $("loginErr").textContent=e.message||"خطا در ورود";
+  } finally { $("loginBtn").disabled = false; }
+}
+
+buildCounts($("counts"),"cnt-",{mci:3});
+$("e-save").onclick=saveEdit;
+$("e-cancel").onclick=()=>$("dlg").close();
+$("loginBtn").onclick=login;
+$("pass").addEventListener("keydown",e=>{ if(e.key==="Enter") login(); });
+$("createBtn").onclick=create;
+$("refresh").onclick=load;
+$("logout").onclick=logout;
+if(PASS){
+  call("/api/list").then(d=>{
+    if(!Array.isArray(d.items)) throw new Error("پاسخ API نامعتبر است.");
+    $("login").style.display="none"; $("app").style.display="block"; render(d.items);
+  }).catch(e=>{
+    PASS = ""; sessionStorage.removeItem("p");
+    $("login").style.display="block"; $("app").style.display="none";
+    if(e.message && !e.message.includes("رمز مدیر پذیرفته نشد")) $("loginErr").textContent=e.message;
+  });
+}
+setInterval(()=>{ if(PASS && $("app").style.display!=="none") load(); }, 30000);
+</script>
+</body>
+</html>
