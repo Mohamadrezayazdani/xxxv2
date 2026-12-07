@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1a20">
+<title>سازنده کانفیگ</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#eef2f1;--ink:#10212b;--muted:#56696f;--line:#c9d5d3;--signal:#0e7c86;--card:#fff;--warn:#a85d00}
+@media(prefers-color-scheme:dark){:root{--paper:#0d1a20;--ink:#e8f0ef;--muted:#93a9ad;--line:#223940;--signal:#2bb3be;--card:#13262d;--warn:#f0b35a}}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--paper);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.85;min-height:100vh;display:flex;justify-content:center;padding:24px 16px 36px}
+main{width:100%;max-width:520px}h1{font-size:1.8rem;margin:4px 0}.sub,.help{color:var(--muted)}.sub{margin:0 0 22px}h2{font-size:1rem;margin:20px 0 8px}
+label{display:block;font-weight:600;margin:9px 0 4px}.field,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;direction:ltr;text-align:left}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ops{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.ops label{margin:0;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;background:var(--card);cursor:pointer}.ops input{accent-color:var(--signal)}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:13px;padding:13px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.primary{width:100%;margin-top:18px;border:0;background:var(--signal);color:white;font-size:1.1rem;padding:16px}
+.actions{display:flex;gap:9px;margin-top:9px}.actions button{flex:1}
+.panel{margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);display:none}.panel.show{display:block}
+.output{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:250px;overflow:auto;font:12px/1.6 ui-monospace,monospace;background:var(--paper);padding:12px;border-radius:10px}
+.msg{color:var(--warn);min-height:1.5em;margin:12px 0 0}.help{font-size:.87rem;border-top:1px solid var(--line);padding-top:14px;margin-top:22px}
+small{color:var(--muted);font-weight:400}.hint{font-size:.82rem;color:var(--muted);margin:3px 0 8px}
+#qr{display:flex;justify-content:center;margin-top:14px}#qr img,#qr canvas{background:#fff;padding:8px;border-radius:8px}
+@media(max-width:390px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<h1>سازنده کانفیگ</h1>
+<p class="sub">بدون Worker؛ کانفیگ را مستقیماً در مرورگر بساز و کپی کن.</p>
+
+<h2>اپراتور</h2>
+<div class="ops" role="radiogroup" aria-label="اپراتور">
+<label><input type="radio" name="op" value="عمومی" checked> همه</label>
+<label><input type="radio" name="op" value="همراه اول"> همراه اول</label>
+<label><input type="radio" name="op" value="ایرانسل"> ایرانسل</label>
+<label><input type="radio" name="op" value="رایتل"> رایتل</label>
+<label><input type="radio" name="op" value="مخابرات"> مخابرات</label>
+</div>
+
+<h2>مشخصات سرور</h2>
+<label for="address">آدرس سرور (IP یا دامنه)</label>
+<input class="field" id="address" placeholder="مثلاً 203.0.113.10" autocomplete="off">
+<div class="grid">
+<div><label for="port">پورت اصلی</label><select id="port" class="field"></select></div>
+<div><label for="uuid">UUID</label><input class="field" id="uuid" value="2e4883bd-2e3c-498b-bd0c-b95db1626823" autocomplete="off"></div>
+</div>
+<h2>انتخاب پورت‌های جایگزین</h2>
+<p class="hint">پورت‌ها را برای آزمایش انتخاب کن. با تغییر TLS، فهرست پورت‌های سازگار تغییر می‌کند.</p>
+<div class="ops" id="portChoices" aria-label="پورت‌های جایگزین"></div>
+<div class="grid">
+<div><label for="security">امنیت اتصال</label><select id="security"><option value="tls">TLS</option><option value="none">بدون TLS</option></select></div>
+<div><label for="network">انتقال</label><select id="network"><option value="ws">WebSocket</option><option value="tcp">TCP</option><option value="grpc">gRPC</option></select></div>
+</div>
+<label for="sni">SNI / دامنه TLS</label><input class="field" id="sni" placeholder="مثلاً example.com">
+<label for="path">مسیر WebSocket</label><input class="field" id="path" value="/" placeholder="/">
+<p class="hint">اگر TCP یا gRPC انتخاب شود، مسیر WebSocket استفاده نمی‌شود.</p>
+
+<h2>DNS مورد استفاده در JSON</h2>
+<div class="grid">
+<div><label for="dns1">DNS اول</label><input class="field" id="dns1" value="1.1.1.1"></div>
+<div><label for="dns2">DNS دوم</label><input class="field" id="dns2" value="8.8.8.8"></div>
+</div>
+
+<button class="primary" id="make">ساخت کانفیگ</button>
+<div class="actions">
+<button id="many">ساخت ۱۰ کانفیگ</button>
+<button id="json">خروجی JSON</button>
+</div>
+<p class="msg" id="msg" role="status"></p>
+
+<section class="panel" id="result">
+<h2 id="title">خروجی</h2>
+<div class="output" id="out"></div>
+<div class="actions"><button id="copy">کپی خروجی</button><button id="again">ساخت مجدد</button></div>
+<div id="qr"></div>
+</section>
+<p class="help">نکته مهم: فهرست پورت‌ها، پورت‌های HTTP/HTTPS پشتیبانی‌شده در پراکسی Cloudflare است، نه پورت‌های تضمینی برای هر اپراتور. همراه اول، ایرانسل، رایتل و مخابرات را می‌توانی جداگانه انتخاب و روی هرکدام تست کنی؛ هیچ فهرست عمومی معتبری وجود ندارد که یک پورت را برای یک اپراتور همیشه وصل تضمین کند. برای اتصال واقعی، دامنه باید از Cloudflare Proxy عبور کند و سرویس WebSocket روی سرور مبدأ و همان پورت تنظیم شده باشد. این صفحه IP تصادفیِ تست‌نشده تولید نمی‌کند تا کانفیگ غیرواقعی تحویل ندهد. DNSهای 1.1.1.1 و 8.8.8.8 در JSON قرار می‌گیرند.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let current="";
+const PORTS={
+ tls:[443,8443,2053,2083,2087,2096],
+ plain:[80,8080,8880,2052,2082,2086,2095]
+};
+function say(t){$("msg").textContent=t}
+function refreshPorts(){
+ const list=$("security").value==="tls"?PORTS.tls:PORTS.plain;
+ const previous=Number($("port").value);
+ $("port").innerHTML=list.map(p=>`<option value="${p}">${p}</option>`).join("");
+ $("port").value=list.includes(previous)?String(previous):String(list[0]);
+ $("portChoices").innerHTML=list.map((p,i)=>`<label><input type="checkbox" class="port-choice" value="${p}" ${p===Number($("port").value)||i===0?"checked":""}> ${p}</label>`).join("");
+}
+function selectedPorts(){
+ const selected=[...document.querySelectorAll(".port-choice:checked")].map(x=>Number(x.value));
+ const primary=Number($("port").value);
+ return [...new Set([primary,...selected])].slice(0,10);
+}
+$("security").addEventListener("change",refreshPorts);
+refreshPorts();
+function values(){
+ const address=$("address").value.trim(),port=Number($("port").value),uuid=$("uuid").value.trim();
+ const security=$("security").value,network=$("network").value,sni=$("sni").value.trim(),path=$("path").value.trim()||"/";
+ if(!address)return {error:"آدرس IP یا دامنه سرور را وارد کن."};
+ if(!Number.isInteger(port)||!selectedPorts().length)return {error:"حداقل یک پورت انتخاب کن."};
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid))return {error:"UUID معتبر وارد کن."};
+ if(security==="tls"&&!sni&&!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(address))return {error:"برای TLS، دامنه SNI را وارد کن."};
+ if(network==="ws"&&!path.startsWith("/"))return {error:"مسیر WebSocket باید با / شروع شود."};
+ return {address,port,uuid,security,network,sni:sni||address,path,dns1:$("dns1").value.trim()||"1.1.1.1",dns2:$("dns2").value.trim()||"8.8.8.8",op:document.querySelector('input[name="op"]:checked').value};
+}
+function link(v,port=v.port){
+ let q=new URLSearchParams({encryption:"none",security:v.security,type:v.network});
+ if(v.security==="tls"){q.set("sni",v.sni);q.set("fp","chrome")}
+ if(v.network==="ws"){q.set("host",v.sni);q.set("path",v.path)}
+ if(v.network==="grpc")q.set("serviceName",v.path.replace(/^\\//,""));
+ return `vless://${v.uuid}@${v.address}:${port}?${q.toString()}#${encodeURIComponent(v.op+"-"+port)}`;
+}
+function jsonConfig(v,port=v.port){
+ const stream={network:v.network,security:v.security};
+ if(v.security==="tls")stream.tlsSettings={serverName:v.sni,fingerprint:"chrome"};
+ if(v.network==="ws")stream.wsSettings={path:v.path,headers:{Host:v.sni}};
+ if(v.network==="grpc")stream.grpcSettings={serviceName:v.path.replace(/^\\//,"")};
+ return {log:{loglevel:"warning"},dns:{servers:[v.dns1,v.dns2],queryStrategy:"UseIPv4"},inbounds:[{tag:"socks",port:10808,listen:"127.0.0.1",protocol:"socks",settings:{auth:"noauth",udp:true}},{tag:"http",port:10809,listen:"127.0.0.1",protocol:"http"}],outbounds:[{tag:"proxy",protocol:"vless",settings:{vnext:[{address:v.address,port,users:[{id:v.uuid,encryption:"none"}]}]},streamSettings:stream},{tag:"direct",protocol:"freedom"},{tag:"block",protocol:"blackhole"}],routing:{domainStrategy:"IPIfNonMatch",rules:[{type:"field",network:"udp",port:"443",outboundTag:"block"},{type:"field",port:"0-65535",outboundTag:"proxy"}]}};
+}
+function show(title,text,qrText=""){
+ $("title").textContent=title;$("out").textContent=text;$("result").classList.add("show");$("qr").innerHTML="";
+ if(qrText&&window.QRCode){try{new QRCode($("qr"),{text:qrText,width:190,height:190,correctLevel:QRCode.CorrectLevel.M})}catch(e){}}
+ current=text;
+}
+function make(){
+ const v=values();if(v.error){say(v.error);return}
+ const l=link(v);show("کانفیگ VLESS",l,l);say("کانفیگ ساخته شد؛ قبل از استفاده مطمئن شو این پورت و مشخصات روی سرور فعال هستند.");
+}
+function many(){
+ const v=values();if(v.error){say(v.error);return}
+ const ports=selectedPorts();
+ const lines=ports.map(p=>link(v,p)).join("\n");
+ show("کانفیگ‌های پورت‌های انتخاب‌شده ("+ports.length+")",lines);say("اپراتور انتخابی: "+v.op+"؛ فقط پورت‌هایی وصل می‌شوند که در مسیر و سرویس مقصد فعال باشند.");
+}
+function makeJson(){
+ const v=values();if(v.error){say(v.error);return}
+ show("JSON مخصوص کلاینت‌های سازگار",JSON.stringify(jsonConfig(v),null,2));say("JSON ساخته شد. DNS داخل تنظیمات کلاینت قرار گرفته است.");
+}
+async function copy(){
+ if(!current)return;
+ try{await navigator.clipboard.writeText(current);say("کپی شد.")}
+ catch(e){say("متن خروجی را لمس طولانی کن و کپی کن.")}
+}
+$("make").onclick=make;$("many").onclick=many;$("json").onclick=makeJson;$("copy").onclick=copy;$("again").onclick=make;
+</script></body></html>
