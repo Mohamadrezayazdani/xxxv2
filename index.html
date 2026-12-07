@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دریافت کانفیگ</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef2f1; --ink:#10212b; --muted:#56696f; --line:#c9d5d3;
+  --signal:#0e7c86; --signal-ink:#ffffff; --card:#ffffff; --warn:#a85d00;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --paper:#0d1a20; --ink:#e8f0ef; --muted:#93a9ad; --line:#223940; --signal:#2bb3be; --signal-ink:#06161a; --card:#13262d; --warn:#f0b35a; }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--paper); color:var(--ink);
+  font-family:"Vazirmatn",Tahoma,sans-serif; line-height:1.9;
+  min-height:100vh; display:flex; justify-content:center;
+  padding:max(24px,env(safe-area-inset-top)) 18px max(32px,env(safe-area-inset-bottom));
+}
+main{width:100%; max-width:480px}
+h1{font-size:1.9rem; font-weight:800; margin:8px 0 4px}
+.sub{color:var(--muted); margin:0 0 24px; font-size:.98rem}
+h2{font-size:1rem; font-weight:600; margin:0 0 10px}
+.ops{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:22px}
+.ops input{position:absolute; opacity:0; pointer-events:none}
+.ops label{
+  border:1.5px solid var(--line); background:var(--card); border-radius:14px;
+  padding:12px 8px; text-align:center; font-weight:600; cursor:pointer;
+  transition:border-color .15s, background .15s;
+}
+.ops input:checked + label{border-color:var(--signal); background:color-mix(in srgb,var(--signal) 12%,var(--card))}
+.ops input:focus-visible + label{outline:3px solid var(--signal); outline-offset:2px}
+.get{
+  width:100%; border:0; border-radius:18px; padding:18px;
+  background:var(--signal); color:var(--signal-ink);
+  font:inherit; font-size:1.2rem; font-weight:800; cursor:pointer;
+}
+.get:active{transform:scale(.98)}
+.get:focus-visible{outline:3px solid var(--ink); outline-offset:3px}
+.result{margin-top:22px; display:none}
+.result.show{display:block}
+.box{
+  background:var(--card); border:1px solid var(--line); border-radius:14px;
+  padding:14px; direction:ltr; text-align:left; word-break:break-all;
+  font-family:ui-monospace,Menlo,monospace; font-size:.78rem; line-height:1.6;
+  max-height:140px; overflow:auto;
+}
+.row{display:flex; gap:10px; margin-top:10px}
+.row button{
+  flex:1; border:1.5px solid var(--line); background:var(--card); color:var(--ink);
+  border-radius:12px; padding:11px; font:inherit; font-weight:600; cursor:pointer;
+}
+.row button:focus-visible{outline:3px solid var(--signal); outline-offset:2px}
+#qr{display:flex; justify-content:center; margin-top:16px}
+#qr img,#qr canvas{background:#fff; padding:10px; border-radius:12px}
+.msg{margin-top:16px; color:var(--warn); font-size:.92rem; display:none}
+.msg.show{display:block}
+.help{margin-top:28px; color:var(--muted); font-size:.88rem; border-top:1px solid var(--line); padding-top:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>دریافت کانفیگ</h1>
+  <p class="sub">اپراتورت را انتخاب کن و فقط دکمه دریافت JSON را بزن.</p>
+
+  <h2>اپراتور</h2>
+  <div class="ops" role="radiogroup" aria-label="اپراتور">
+    <input type="radio" name="op" id="op-all" value="all" checked><label for="op-all">همه</label>
+    <input type="radio" name="op" id="op-mci" value="mci"><label for="op-mci">همراه اول</label>
+    <input type="radio" name="op" id="op-irancell" value="irancell"><label for="op-irancell">ایرانسل</label>
+    <input type="radio" name="op" id="op-rightel" value="rightel"><label for="op-rightel">رایتل</label>
+    <input type="radio" name="op" id="op-tci" value="tci"><label for="op-tci">مخابرات</label>
+  </div>
+
+  <button class="get" id="jsonBtn">دریافت JSON</button>
+  <p class="msg" id="msg"></p>
+
+  <section class="result" id="result" aria-live="polite">
+    <h2 id="cfgName">کانفیگ JSON با DNS</h2>
+    <div class="box" id="cfgText"></div>
+    <div class="row"><button id="copyBtn">کپی JSON</button></div>
+  </section>
+
+  <p class="help">پس از دریافت، JSON را در v2rayNG از بخش Import config from clipboard وارد کن. توجه: IP تصادفی Cloudflare و پورت انتخاب‌شده تضمین اتصال نیستند؛ اتصال واقعی به تنظیم صحیح سرویس و مسیر شبکه وابسته است.</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const SETTINGS = {
+  uuid: "2e4883bd-2e3c-498b-bd0c-b95db1626823",
+  host: "cfg-proxy.menu-g3uzoq.workers.dev",
+  path: "/"
+};
+const OP_NAMES = {all:"عمومی", mci:"همراه اول", irancell:"ایرانسل", rightel:"رایتل", tci:"مخابرات"};
+const $ = id => document.getElementById(id);
+const CF_RANGES = [["104.16.0.0",13],["172.64.0.0",13],["162.159.0.0",16],["188.114.96.0",20]];
+// Cloudflare HTTPS proxy ports; all generated candidates are TLS + WebSocket.
+const TLS_PORTS = [443, 8443, 2053, 2083, 2087, 2096];
+
+function randomCfIp(){
+  const [base,bits] = CF_RANGES[Math.floor(Math.random()*CF_RANGES.length)];
+  const p = base.split(".").map(Number);
+  const start = ((p[0]<<24)>>>0) + (p[1]<<16) + (p[2]<<8) + p[3];
+  const size = Math.pow(2,32-bits);
+  const v = start + 2 + Math.floor(Math.random()*(size-4));
+  return [(v>>>24)&255,(v>>>16)&255,(v>>>8)&255,v&255].join(".");
+}
+function makeJson(ip, port){
+  return JSON.stringify({
+    log:{loglevel:"warning"},
+    dns:{servers:["https://1.1.1.1/dns-query","8.8.8.8"],queryStrategy:"UseIPv4"},
+    inbounds:[
+      {tag:"socks",port:10808,listen:"127.0.0.1",protocol:"socks",settings:{auth:"noauth",udp:true},sniffing:{enabled:true,destOverride:["http","tls"]}},
+      {tag:"http",port:10809,listen:"127.0.0.1",protocol:"http"}
+    ],
+    outbounds:[
+      {tag:"proxy",protocol:"vless",
+       settings:{vnext:[{address:ip,port:port,users:[{id:SETTINGS.uuid,encryption:"none"}]}]},
+       streamSettings:{network:"ws",security:"tls",
+        tlsSettings:{serverName:SETTINGS.host,fingerprint:"chrome"},
+        wsSettings:{path:SETTINGS.path,headers:{Host:SETTINGS.host}}}},
+      {tag:"direct",protocol:"freedom"},
+      {tag:"block",protocol:"blackhole"}
+    ],
+    routing:{domainStrategy:"IPIfNonMatch",rules:[
+      {type:"field",network:"udp",port:"443",outboundTag:"block"},
+      {type:"field",port:"0-65535",outboundTag:"proxy"}
+    ]}
+  },null,2);
+}
+async function receiveJson(){
+  const op = document.querySelector('input[name="op"]:checked').value;
+  const ip = randomCfIp();
+  const port = TLS_PORTS[Math.floor(Math.random()*TLS_PORTS.length)];
+  const json = makeJson(ip,port);
+  $("cfgName").textContent = OP_NAMES[op] + " — JSON با DNS — " + port;
+  $("cfgText").textContent = json;
+  $("result").classList.add("show");
+  try{
+    await navigator.clipboard.writeText(json);
+    $("msg").textContent = "JSON ساخته و کپی شد؛ در v2rayNG آن را از کلیپ‌بورد وارد کن.";
+  }catch(e){
+    $("msg").textContent = "JSON ساخته شد؛ اگر کپی خودکار انجام نشد، متن بالا را دستی کپی کن.";
+  }
+  $("msg").classList.add("show");
+}
+async function copyJson(){
+  const text = $("cfgText").textContent;
+  if(!text) return;
+  try{
+    await navigator.clipboard.writeText(text);
+    $("copyBtn").textContent = "کپی شد";
+  }catch(e){
+    $("copyBtn").textContent = "متن را دستی انتخاب کن";
+  }
+  setTimeout(()=>{$("copyBtn").textContent="کپی JSON";},1800);
+}
+$("jsonBtn").addEventListener("click",receiveJson);
+$("copyBtn").addEventListener("click",copyJson);
+</script>
+</body>
+</html>
